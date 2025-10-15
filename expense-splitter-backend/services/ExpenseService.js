@@ -1,18 +1,25 @@
 const { v4: uuidv4 } = require('uuid');
 const Expense = require('../models/Expense');
 const { store } = require('../dataStore');
-const { computeSharesInCents } = require('../utils/splitUtils');
+const { computeShares } = require('../utils/splitUtils');
 
 class ExpenseService {
   static validateExpensePayload(group, payload) {
     if (!payload) throw new Error('payload required');
-    const { payerId, amountCents, participants, splitType } = payload;
+    const { payerId, amount, amountCents, participants, splitType } = payload;
     if (!payerId) throw new Error('payerId required');
-    if (!Number.isInteger(amountCents) || amountCents <= 0) throw new Error('amountCents must be positive integer');
+    const amt = amount != null ? Number(amount) : Number((amountCents || 0) / 100);
+    if (!Number.isFinite(amt) || amt <= 0) throw new Error('amount must be a positive number');
     if (!Array.isArray(participants) || participants.length === 0) throw new Error('participants required');
     // validate group membership
+    if (!group.members.includes(payerId)) throw new Error(`payer ${payerId} not member of group ${group.id}`);
     for (const p of participants) {
+      if (!p || typeof p.memberId !== 'string' || p.memberId.trim() === '') throw new Error('each participant must include memberId');
       if (!group.members.includes(p.memberId)) throw new Error(`participant ${p.memberId} not member of group ${group.id}`);
+      if ((splitType === 'percentage' || splitType === 'fixed' || splitType === 'weight') && p.hasOwnProperty('value')) {
+        const v = Number(p.value);
+        if (!Number.isFinite(v) || v < 0) throw new Error('participant value must be a non-negative number');
+      }
     }
     if (!['equal','percentage','fixed','weight'].includes(splitType)) throw new Error('invalid splitType');
     // percentage sum check if applicable
@@ -22,7 +29,7 @@ class ExpenseService {
     }
     if (splitType === 'fixed') {
       const totalFixed = participants.reduce((s,p) => s + (p.value || 0), 0);
-      if (totalFixed > amountCents) throw new Error('fixed shares exceed amount');
+      if (totalFixed > amt) throw new Error('fixed shares exceed amount');
     }
     return true;
   }
@@ -36,7 +43,7 @@ class ExpenseService {
       id,
       groupId,
       payerId: payload.payerId,
-      amountCents: payload.amountCents,
+      amount: payload.amount != null ? Number(payload.amount) : Number((payload.amountCents || 0) / 100),
       currency: payload.currency || group.currency,
       timestamp: payload.timestamp || new Date().toISOString(),
       note: payload.note || '',
@@ -45,7 +52,7 @@ class ExpenseService {
       createdBy: actingUserId
     });
     // compute shares and attach
-    e.computedShares = computeSharesInCents(e);
+    e.computedShares = computeShares(e);
     store.expenses.set(e.id, e);
     return e;
   }

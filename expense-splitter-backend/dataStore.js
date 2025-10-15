@@ -36,52 +36,52 @@ function loadSampleData() {
   store.groups.set(g1.id, g1);
 
   // expenses: use amountCents
-  const e1 = {
-    id: 'e1',
-    groupId: g1.id,
-    payerId: alice.id,
-    amountCents: 10000,
-    currency: 'USD',
-    timestamp: new Date().toISOString(),
-    note: 'Groceries',
-    participants: [{ memberId: alice.id },{ memberId: bob.id },{ memberId: carol.id },{ memberId: dave.id }],
-    splitType: 'equal',
-    createdBy: alice.id,
-    createdAt: new Date().toISOString()
-  };
-  const e2 = {
-    id: 'e2',
-    groupId: g1.id,
-    payerId: bob.id,
-    amountCents: 6000,
-    currency: 'USD',
-    timestamp: new Date().toISOString(),
-    note: 'Utility',
-    participants: [{ memberId: bob.id },{ memberId: alice.id }],
-    splitType: 'equal',
-    createdBy: bob.id,
-    createdAt: new Date().toISOString()
-  };
-  const e3 = {
-    id: 'e3',
-    groupId: g1.id,
-    payerId: carol.id,
-    amountCents: 3000,
-    currency: 'USD',
-    timestamp: new Date().toISOString(),
-    note: 'Snacks',
-    participants: [{ memberId: bob.id },{ memberId: carol.id },{ memberId: dave.id }],
-    splitType: 'equal',
-    createdBy: carol.id,
-    createdAt: new Date().toISOString()
-  };
+//   const e1 = {
+//     id: 'e1',
+//     groupId: g1.id,
+//     payerId: alice.id,
+//     amountCents: 10000,
+//     currency: 'USD',
+//     timestamp: new Date().toISOString(),
+//     note: 'Groceries',
+//     participants: [{ memberId: alice.id },{ memberId: bob.id },{ memberId: carol.id },{ memberId: dave.id }],
+//     splitType: 'equal',
+//     createdBy: alice.id,
+//     createdAt: new Date().toISOString()
+//   };
+//   const e2 = {
+//     id: 'e2',
+//     groupId: g1.id,
+//     payerId: bob.id,
+//     amountCents: 6000,
+//     currency: 'USD',
+//     timestamp: new Date().toISOString(),
+//     note: 'Utility',
+//     participants: [{ memberId: bob.id },{ memberId: alice.id }],
+//     splitType: 'equal',
+//     createdBy: bob.id,
+//     createdAt: new Date().toISOString()
+//   };
+//   const e3 = {
+//     id: 'e3',
+//     groupId: g1.id,
+//     payerId: carol.id,
+//     amountCents: 3000,
+//     currency: 'USD',
+//     timestamp: new Date().toISOString(),
+//     note: 'Snacks',
+//     participants: [{ memberId: bob.id },{ memberId: carol.id },{ memberId: dave.id }],
+//     splitType: 'equal',
+//     createdBy: carol.id,
+//     createdAt: new Date().toISOString()
+//   };
 
-  [e1, e2, e3].forEach(e => store.expenses.set(e.id, e));
+//   [e1, e2, e3].forEach(e => store.expenses.set(e.id, e));
 
   return {
     users: Array.from(store.users.values()),
     groups: Array.from(store.groups.values()),
-    expenses: Array.from(store.expenses.values())
+    // expenses: Array.from(store.expenses.values())
   };
 }
 

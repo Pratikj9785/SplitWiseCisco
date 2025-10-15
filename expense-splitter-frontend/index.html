@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Splitter Frontend</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Expense Splitter</h1>
+
+    <section class="config">
+      <h2>Config</h2>
+      <div class="row">
+        <label for="baseUrl">Base URL</label>
+        <input id="baseUrl" type="text" value="http://localhost:4000" />
+      </div>
+
+      <div class="row actions">
+        <button id="btnLoadSample" title="POST /api/dev/load-sample">Load Sample Data</button>
+      </div>
+    </section>
+
+    <section class="api">
+      <h2>Groups</h2>
+      <div class="row actions">
+        <button id="btnGetGroup" title="GET /api/groups/:groupId">Get Group</button>
+      </div>
+      <pre id="outGroup" class="out"></pre>
+    </section>
+
+    <section class="api">
+      <h2>Expenses</h2>
+      <div class="row actions">
+        <button id="btnListExpenses" title="GET /api/groups/:groupId/expenses">List Expenses</button>
+      </div>
+
+      <details open>
+        <summary>
+          Add Expense
+          <span style="color:#9db0d6; font-weight: normal">
+            (POST <code>/api/groups/<input id="epGroupId" type="text" style="width:140px; background:#0f1629; border:1px solid #223156; color:#e8eefc; border-radius:4px; padding:2px 6px;"/>/expenses</code>)
+          </span>
+        </summary>
+        <div class="form-grid">
+          <label for="payerId">payerId</label>
+          <input id="payerId" type="text" value="u-alice" />
+
+          <label for="amount">amount</label>
+          <input id="amount" type="number" step="0.01" value="25.00" />
+
+          <label for="currency">currency</label>
+          <input id="currency" type="text" value="USD" />
+
+          <label for="note">note</label>
+          <input id="note" type="text" value="Snacks" />
+
+          <label for="splitType">splitType</label>
+          <select id="splitType">
+            <option value="equal" selected>equal</option>
+            <option value="percentage">percentage</option>
+            <option value="fixed">fixed</option>
+            <option value="weight">weight</option>
+          </select>
+
+          <label for="participants">participants JSON</label>
+          <textarea id="participants" rows="4">[{"memberId":"u-alice"},{"memberId":"u-bob"},{"memberId":"u-carol"},{"memberId":"u-dave"}]</textarea>
+        </div>
+        <div class="row actions">
+          <button id="btnAddExpense">Add Expense</button>
+        </div>
+      </details>
+
+      <pre id="outExpenses" class="out"></pre>
+    </section>
+
+    <section class="api">
+      <h2>Balances</h2>
+      <div class="row actions">
+        <button id="btnGetBalances" title="GET /api/groups/:groupId/balances">Get Balances</button>
+      </div>
+      <pre id="outBalances" class="out"></pre>
+    </section>
+
+    <section class="api">
+      <h2>Settlements</h2>
+      <div class="row actions">
+        <button id="btnGetSettlements" title="GET /api/groups/:groupId/settlements">Get Suggested Payments</button>
+        <span style="color:#9db0d6; font-weight: normal; margin-left: 12px;">
+          GET <code>/api/groups/<input id="epSetGroupId" type="text" style="width:140px; background:#0f1629; border:1px solid #223156; color:#e8eefc; border-radius:4px; padding:2px 6px;"/>/settlements</code>
+        </span>
+      </div>
+
+      <details>
+        <summary>Apply Payments (POST /api/groups/:groupId/settlements)</summary>
+        <div class="form-grid">
+          <label for="payments">payments JSON</label>
+          <textarea id="payments" rows="4">[{"from":"u-bob","to":"u-alice","amountCents":500}]</textarea>
+        </div>
+        <div class="row actions">
+          <button id="btnPostSettlements">Apply Payments</button>
+        </div>
+      </details>
+
+      <pre id="outSettlements" class="out"></pre>
+    </section>
+
+    <section class="api">
+      <h2>Console</h2>
+      <pre id="console" class="out"></pre>
+    </section>
+  </div>
+
+  <script src="./app.js"></script>
+  <noscript>Enable JavaScript to use this app.</noscript>
+  
+</body>
+</html>
+
+

@@ -1,0 +1,156 @@
+Expense Splitter - Architecture, Data Flow, and Unit Test Cases
+
+1) High-Level Architecture
+- Frontend (expense-splitter-frontend/)
+  - index.html: Minimal UI to exercise APIs
+  - app.js: Calls backend endpoints (fetch), keeps groupId in URL query param, renders responses
+  - styles.css: Basic styling
+
+- Backend (expense-splitter-backend/)
+  - index.js: Express app
+    - Middleware: cors(), bodyParser.json()
+    - Dev route: POST /api/dev/load-sample (seed data)
+    - Routers: /api/groups (groupsRouter), /api/groups (expensesRouter), /api/groups (balancesRouter)
+  - routes/
+    - groups.js: POST /, GET /:groupId, POST /:groupId/members, DELETE /:groupId/members/:userId
+    - expenses.js: POST /:groupId/expenses, GET /:groupId/expenses, DELETE /:groupId/expenses/:expenseId
+    - balances.js: GET /:groupId/balances, GET /:groupId/settlements, POST /:groupId/settlements
+  - services/
+    - GroupService: create/get/add/remove members
+    - ExpenseService: validate payload, ensure payer/participants are members, create Expense, compute shares
+    - BalanceService: compute balances for group, suggest settlements, record transactions
+  - utils/
+    - splitUtils.js: computeShares (equal/percentage/fixed/weight), computeBalances, suggestSettlements
+    - currency.js: round2 helper
+  - models/
+    - Group.js: id, name, ownerId, members[], currency, defaultSplitType
+    - Expense.js: id, groupId, payerId, amount (number), currency, timestamp, note, participants[], splitType, createdBy, createdAt, computedShares
+    - Transaction.js: id, groupId, from, to, amount, createdBy, timestamp
+  - dataStore.js: in-memory Maps { users, groups, expenses, transactions }, reset/loadSampleData
+
+2) Data Model Shapes (JSON)
+- Group
+  { id, name, ownerId, members: string[], currency, defaultSplitType, createdAt }
+
+- Expense
+  { id, groupId, payerId, amount, currency, timestamp, note, participants, splitType, createdBy, createdAt, computedShares }
+  participants: [{ memberId, value? }] (value used for percentage/fixed/weight splits)
+  computedShares: { [memberId]: number } (rounded to 2 decimals)
+
+- Balances
+  { groupId, balances: { [memberId]: number } }
+
+- Settlement Suggestion
+  { groupId, payments: [{ from, to, amount }] }
+
+- Transaction
+  { id, groupId, from, to, amount, createdBy, timestamp }
+
+3) Request/Response Flow (Sequence)
+- Add Expense (POST /api/groups/:groupId/expenses)
+  1) routes/expenses.js → ExpenseService.addExpense(groupId, payload, actingUserId)
+  2) ExpenseService.validateExpensePayload(group, payload)
+     - Validates: payerId present and member of group, amount > 0, participants non-empty & members of group, splitType valid
+     - For percentage/fixed: validate sums
+  3) Construct Expense model (amount as number)
+  4) utils.splitUtils.computeShares(expense) → expense.computedShares
+  5) dataStore.expenses.set(id, expense)
+  6) Return 201 with created Expense
+
+- List Expenses (GET /api/groups/:groupId/expenses)
+  1) routes/expenses.js → ExpenseService.listExpenses(groupId)
+  2) Filter in-memory expenses by groupId
+  3) Return list
+
+- Get Balances (GET /api/groups/:groupId/balances)
+  1) routes/balances.js → BalanceService.getBalancesForGroup(groupId)
+  2) Load group, collect group expenses
+  3) utils.splitUtils.computeBalances(expenses, group.members)
+     - Credit payer by expense.amount
+     - Debit each participant by computedShares[memberId]
+  4) Return { groupId, balances }
+
+- Get Suggested Payments (GET /api/groups/:groupId/settlements)
+  1) routes/balances.js → BalanceService.getSettlementsForGroup(groupId)
+  2) Compute balances (as above)
+  3) utils.splitUtils.suggestSettlements(balancesMap)
+     - Greedy match debtors to creditors, amounts rounded with round2
+  4) Return { groupId, payments }
+
+- Apply Settlements (POST /api/groups/:groupId/settlements)
+  1) routes/balances.js → BalanceService.applySettlements(groupId, payments, appliedBy)
+  2) Validate: from/to members exist in balances; each payment amount ≤ debtor owes (± tolerance)
+  3) Create Transaction models and store in dataStore.transactions
+  4) Return { transactions }
+
+4) Splitting Logic Summary (utils/splitUtils.js)
+- computeShares(expense)
+  - equal: split amount evenly; residue assigned to payer or first participant
+  - percentage: shares = round2(amount * pct/100); residue adjusted
+  - fixed: with value → exact value; remainder split evenly among those without value; residue adjusted
+  - weight: shares proportional to weight values; residue adjusted
+- computeBalances(expenses, members)
+  - Start balances at 0 for all members
+  - For each expense: balance[payer] += amount; balance[member] -= share
+  - round2 at each step
+- suggestSettlements(balancesMap)
+  - Build creditors (bal>0) and debtors (bal<0)
+  - Sort: creditors desc, debtors asc
+  - While both non-empty: pay = min(creditor.amt, -debtor.amt); push {from, to, amount=round2(pay)}; update; advance when near zero
+
+5) Data Flow Diagram (Text)
+Frontend → (fetch) → Backend Routes → Services → Utils → DataStore
+- UI action (Add Expense / Get Balances / Get Settlements)
+- routes/*.js validate basic path params and call services
+- services orchestrate validation+business logic and call utils
+- utils compute deterministic splits/balances/settlements
+- dataStore persists in-memory entities
+- response JSON rendered by the frontend
+
+6) Unit Test Cases (suggested with examples)
+Tests live in expense-splitter-backend/tests/ (Jest).
+
+A) Expense Validation
+- should reject missing payerId
+- should reject amount ≤ 0
+- should reject participants not in group
+- should reject payer not in group
+- percentage: should reject total != 100
+- fixed: should reject sum of fixed values > amount
+
+B) Splitting Logic
+- equal split: 100 among 4 participants → 25 each (residue handled)
+- percentage split: 100 with 60/40 → 60 and 40
+- fixed split: fixed 30, rest split among others
+- weight split: weights 1,2,1 → shares 25,50,25 for amount 100
+
+C) Balances
+- single expense: payer credited, participants debited by shares
+- multiple expenses: sums correct to 2 decimals
+
+D) Settlements
+- simple two-person debt: debtor pays creditor exactly
+- multi-party: verify greedy output reduces all balances to ~0 (|bal| < 0.01)
+
+E) Routes/Services (integration-ish)
+- POST /api/groups create group → 201 with id
+- POST /api/groups/:id/expenses add valid expense → 201 with computedShares
+- GET /api/groups/:id/balances returns expected balances after known expenses
+- GET /api/groups/:id/settlements returns non-empty payments matching balances
+
+Example Jest snippet (illustrative):
+```
+const request = require('supertest');
+const app = require('../index'); // if exported; or build minimal app instance
+
+it('percentage split must sum to 100', async () => {
+  // arrange: create group (or seed)
+  // act: add expense with percentages not summing to 100
+  // assert: 400 with error message
+});
+```
+
+7) Operational Notes
+- In-memory store: restarting the server clears data; use /api/dev/load-sample to seed quickly
+- Rounding: all monetary values use round2 to avoid floating drift; comparisons tolerate ±0.01
+- CORS: enabled for local static frontend usage
